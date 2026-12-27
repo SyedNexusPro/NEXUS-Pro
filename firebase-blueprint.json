@@ -1,0 +1,188 @@
+{
+  "entities": {
+    "TerminalSettingsDoc": {
+      "title": "TerminalSettingsDoc",
+      "description": "User scanner filters, confluence weights, risk controls, and paper simulation settings.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "scanner": { "type": "object" },
+        "weights": { "type": "object" },
+        "risk": { "type": "object" },
+        "enabledEntryStyles": { "type": "array", "maxLength": 4 },
+        "signalExpiryMinutes": { "type": "number" },
+        "staleLockMs": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "scanner", "weights", "risk", "enabledEntryStyles", "signalExpiryMinutes", "staleLockMs", "updatedAt"]
+    },
+    "SignalRecord": {
+      "title": "SignalRecord",
+      "description": "Validated or rejected futures signal candidate with full invalidation and expiry metadata.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dedupKey": { "type": "string", "maxLength": 120 },
+        "symbol": { "type": "string", "maxLength": 20, "pattern": "^[A-Z0-9]+$" },
+        "side": { "type": "string", "enum": ["LONG", "SHORT"] },
+        "status": { "type": "string", "enum": ["WATCHING", "CONFIRMED", "ACTIVE", "PARTIALLY_CLOSED", "TARGET_HIT", "STOP_LOSS_HIT", "INVALIDATED", "EXPIRED", "CANCELLED"] },
+        "setupType": { "type": "string", "enum": ["BREAKOUT_RETEST", "LIQUIDITY_SWEEP_REVERSAL", "TREND_CONTINUATION", "SR_REJECTION"] },
+        "timeframe": { "type": "string", "enum": ["4h", "1h", "15m", "5m"] },
+        "entryPrice": { "type": "number" },
+        "stopLoss": { "type": "number" },
+        "tp1": { "type": "number" },
+        "tp2": { "type": "number" },
+        "tp3": { "type": "number" },
+        "riskRewardTp2": { "type": "number" },
+        "confluenceScore": { "type": "number" },
+        "qualityTier": { "type": "string", "maxLength": 40 },
+        "regime": { "type": "string", "maxLength": 40 },
+        "timeframeAlignment": { "type": "string", "maxLength": 120 },
+        "invalidationText": { "type": "string", "maxLength": 400 },
+        "expiryAt": { "type": "string", "format": "date-time" },
+        "exchangeDataTimestamp": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "dedupKey", "symbol", "side", "status", "setupType", "timeframe", "entryPrice", "stopLoss", "tp1", "tp2", "tp3", "riskRewardTp2", "confluenceScore", "qualityTier", "regime", "timeframeAlignment", "invalidationText", "expiryAt", "exchangeDataTimestamp", "createdAt", "updatedAt"]
+    },
+    "SignalEvidenceDoc": {
+      "title": "SignalEvidenceDoc",
+      "description": "Immutable factor breakdown and mandatory-gate snapshot for a signal.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "signalId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "supportingEvidence": { "type": "array", "maxLength": 15 },
+        "failedOrMissingEvidence": { "type": "array", "maxLength": 15 },
+        "allMandatoryPassed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "signalId", "supportingEvidence", "failedOrMissingEvidence", "allMandatoryPassed", "createdAt"]
+    },
+    "PaperTradeDoc": {
+      "title": "PaperTradeDoc",
+      "description": "Simulated paper trade grounded in live exchange quotes with recorded fill assumptions.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "signalId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "symbol": { "type": "string", "maxLength": 20, "pattern": "^[A-Z0-9]+$" },
+        "side": { "type": "string", "enum": ["LONG", "SHORT"] },
+        "setupType": { "type": "string", "enum": ["BREAKOUT_RETEST", "LIQUIDITY_SWEEP_REVERSAL", "TREND_CONTINUATION", "SR_REJECTION"] },
+        "timeframe": { "type": "string", "enum": ["4h", "1h", "15m", "5m"] },
+        "regime": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["OPEN", "PARTIALLY_CLOSED", "CLOSED"] },
+        "entryPrice": { "type": "number" },
+        "entryFillAssumingBps": { "type": "number" },
+        "entryFeeUsd": { "type": "number" },
+        "stopLoss": { "type": "number" },
+        "tp1": { "type": "number" },
+        "tp2": { "type": "number" },
+        "tp3": { "type": "number" },
+        "tp1Hit": { "type": "boolean" },
+        "tp2Hit": { "type": "boolean" },
+        "tp3Hit": { "type": "boolean" },
+        "notionalUsd": { "type": "number" },
+        "leverage": { "type": "number" },
+        "quantity": { "type": "number" },
+        "remainingFraction": { "type": "number" },
+        "fundingCostUsd": { "type": "number" },
+        "realizedPnlUsd": { "type": "number" },
+        "exitPrice": { "type": "number" },
+        "exitReason": { "type": "string", "maxLength": 300 },
+        "realizedRMultiple": { "type": "number" },
+        "exchangeEntryTimestamp": { "type": "string", "format": "date-time" },
+        "assumptionsNote": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "closedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "signalId", "symbol", "side", "setupType", "timeframe", "regime", "status", "entryPrice", "entryFillAssumingBps", "entryFeeUsd", "stopLoss", "tp1", "tp2", "tp3", "tp1Hit", "tp2Hit", "tp3Hit", "notionalUsd", "leverage", "quantity", "remainingFraction", "fundingCostUsd", "realizedPnlUsd", "exchangeEntryTimestamp", "assumptionsNote", "createdAt", "updatedAt"]
+    },
+    "TradeEventDoc": {
+      "title": "TradeEventDoc",
+      "description": "Immutable trade lifecycle event.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "tradeId": { "type": "string", "maxLength": 128 },
+        "eventType": { "type": "string", "maxLength": 40 },
+        "message": { "type": "string", "maxLength": 300 },
+        "price": { "type": "number" },
+        "exchangeTimestamp": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "tradeId", "eventType", "message", "price", "exchangeTimestamp", "createdAt"]
+    },
+    "PartialExitDoc": {
+      "title": "PartialExitDoc",
+      "description": "Immutable simulated partial exit execution record.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "tradeId": { "type": "string", "maxLength": 128 },
+        "label": { "type": "string", "maxLength": 40 },
+        "fillPrice": { "type": "number" },
+        "fractionClosed": { "type": "number" },
+        "quantityClosed": { "type": "number" },
+        "feeUsd": { "type": "number" },
+        "slippageBps": { "type": "number" },
+        "realizedPnlUsd": { "type": "number" },
+        "exchangeTimestamp": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "tradeId", "label", "fillPrice", "fractionClosed", "quantityClosed", "feeUsd", "slippageBps", "realizedPnlUsd", "exchangeTimestamp", "createdAt"]
+    },
+    "PerformanceSnapshotDoc": {
+      "title": "PerformanceSnapshotDoc",
+      "description": "Realized-only forward paper performance snapshot.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "evaluatedClosedTrades": { "type": "number" },
+        "netRealizedPnlUsd": { "type": "number" },
+        "winRatePct": { "type": "number" },
+        "maxDrawdownUsd": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "evaluatedClosedTrades", "netRealizedPnlUsd", "winRatePct", "maxDrawdownUsd", "createdAt"]
+    },
+    "DataQualityEventDoc": {
+      "title": "DataQualityEventDoc",
+      "description": "Audit log of exchange disconnects, staleness locks, and anomalies.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "level": { "type": "string", "enum": ["INFO", "WARN", "ERROR"] },
+        "category": { "type": "string", "maxLength": 48 },
+        "message": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "level", "category", "message", "createdAt"]
+    },
+    "SystemErrorDoc": {
+      "title": "SystemErrorDoc",
+      "description": "Audit log of structured system errors.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "source": { "type": "string", "maxLength": 64 },
+        "message": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "source", "message", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/settings/{userId}": { "schema": { "$ref": "#/entities/TerminalSettingsDoc" }, "description": "User settings." },
+    "/signals/{signalId}": { "schema": { "$ref": "#/entities/SignalRecord" }, "description": "Signal records." },
+    "/signals/{signalId}/evidence/{evidenceId}": { "schema": { "$ref": "#/entities/SignalEvidenceDoc" }, "description": "Signal evidence snapshots." },
+    "/paperTrades/{tradeId}": { "schema": { "$ref": "#/entities/PaperTradeDoc" }, "description": "Paper trades." },
+    "/paperTrades/{tradeId}/events/{eventId}": { "schema": { "$ref": "#/entities/TradeEventDoc" }, "description": "Trade audit events." },
+    "/paperTrades/{tradeId}/partialExits/{exitId}": { "schema": { "$ref": "#/entities/PartialExitDoc" }, "description": "Partial exits." },
+    "/performanceSnapshots/{snapId}": { "schema": { "$ref": "#/entities/PerformanceSnapshotDoc" }, "description": "Forward performance snapshots." },
+    "/dataQualityEvents/{eventId}": { "schema": { "$ref": "#/entities/DataQualityEventDoc" }, "description": "Data health events." },
+    "/systemErrors/{errorId}": { "schema": { "$ref": "#/entities/SystemErrorDoc" }, "description": "System errors." }
+  }
+}

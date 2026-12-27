@@ -1,0 +1,6 @@
+{
+  "name": "NEXUS Live Signal Terminal",
+  "description": "Live market-structure intelligence, open paper-trade health monitoring, reversal-risk detection, exit warning engine, and forward-learning supervision terminal.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

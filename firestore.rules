@@ -1,0 +1,314 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isVerified() { return isSignedIn() && request.auth.token.email_verified == true; }
+    function isOwner(ownerId) { return isSignedIn() && request.auth.uid == ownerId; }
+    function isValidTf(v) { return v is string && v in ['4h', '1h', '15m', '5m']; }
+    function isValidSetup(v) {
+      return v is string && v in ['BREAKOUT_RETEST', 'LIQUIDITY_SWEEP_REVERSAL', 'TREND_CONTINUATION', 'SR_REJECTION'];
+    }
+    function isValidSignalStatus(v) {
+      return v is string && v in [
+        'WATCHING', 'CONFIRMED', 'ACTIVE', 'PARTIALLY_CLOSED',
+        'TARGET_HIT', 'STOP_LOSS_HIT', 'INVALIDATED', 'EXPIRED', 'CANCELLED'
+      ];
+    }
+
+    function isValidSettings(d) {
+      return d.ownerId is string && isValidId(d.ownerId)
+        && d.ownerId == request.auth.uid
+        && d.scanner is map
+        && d.weights is map
+        && d.risk is map
+        && d.enabledEntryStyles is list && d.enabledEntryStyles.size() >= 1 && d.enabledEntryStyles.size() <= 4
+        && d.enabledEntryStyles[0] is string
+        && d.signalExpiryMinutes is number && d.signalExpiryMinutes >= 5 && d.signalExpiryMinutes <= 1440
+        && d.staleLockMs is number && d.staleLockMs >= 5000 && d.staleLockMs <= 180000
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidSignal(d) {
+      return d.ownerId is string && isValidId(d.ownerId)
+        && d.ownerId == request.auth.uid
+        && d.dedupKey is string && d.dedupKey.size() >= 1 && d.dedupKey.size() <= 120
+        && d.symbol is string && d.symbol.size() >= 3 && d.symbol.size() <= 20 && d.symbol.matches('^[A-Z0-9]+$')
+        && d.side is string && d.side in ['LONG', 'SHORT']
+        && isValidSignalStatus(d.status)
+        && isValidSetup(d.setupType)
+        && isValidTf(d.timeframe)
+        && d.entryPrice is number && d.entryPrice > 0
+        && d.stopLoss is number && d.stopLoss > 0
+        && d.tp1 is number && d.tp1 > 0
+        && d.tp2 is number && d.tp2 > 0
+        && d.tp3 is number && d.tp3 > 0
+        && d.riskRewardTp2 is number && d.riskRewardTp2 >= 0
+        && d.confluenceScore is number && d.confluenceScore >= 0 && d.confluenceScore <= 100
+        && d.qualityTier is string && d.qualityTier.size() <= 40
+        && d.regime is string && d.regime.size() <= 40
+        && d.timeframeAlignment is string && d.timeframeAlignment.size() <= 120
+        && d.invalidationText is string && d.invalidationText.size() <= 400
+        && d.expiryAt is string && d.expiryAt.size() <= 40
+        && d.exchangeDataTimestamp is string && d.exchangeDataTimestamp.size() <= 40
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidEvidence(d) {
+      return d.ownerId is string && isValidId(d.ownerId)
+        && d.ownerId == request.auth.uid
+        && d.signalId is string && isValidId(d.signalId)
+        && d.supportingEvidence is list && d.supportingEvidence.size() <= 15
+        && (d.supportingEvidence.size() == 0 || d.supportingEvidence[0] is string)
+        && d.failedOrMissingEvidence is list && d.failedOrMissingEvidence.size() <= 15
+        && (d.failedOrMissingEvidence.size() == 0 || d.failedOrMissingEvidence[0] is string)
+        && d.allMandatoryPassed is bool
+        && d.createdAt is timestamp;
+    }
+
+    function isValidPaperTrade(d) {
+      return d.ownerId is string && isValidId(d.ownerId)
+        && d.ownerId == request.auth.uid
+        && d.signalId is string && d.signalId.size() >= 1 && d.signalId.size() <= 128
+        && d.symbol is string && d.symbol.size() >= 3 && d.symbol.size() <= 20 && d.symbol.matches('^[A-Z0-9]+$')
+        && d.side is string && d.side in ['LONG', 'SHORT']
+        && isValidSetup(d.setupType)
+        && isValidTf(d.timeframe)
+        && d.regime is string && d.regime.size() <= 40
+        && d.status is string && d.status in ['OPEN', 'PARTIALLY_CLOSED', 'CLOSED']
+        && d.entryPrice is number && d.entryPrice > 0
+        && d.entryFillAssumingBps is number && d.entryFillAssumingBps >= 0 && d.entryFillAssumingBps <= 100
+        && d.entryFeeUsd is number && d.entryFeeUsd >= 0
+        && d.stopLoss is number && d.stopLoss > 0
+        && d.tp1 is number && d.tp1 > 0
+        && d.tp2 is number && d.tp2 > 0
+        && d.tp3 is number && d.tp3 > 0
+        && d.tp1Hit is bool && d.tp2Hit is bool && d.tp3Hit is bool
+        && d.notionalUsd is number && d.notionalUsd > 0 && d.notionalUsd <= 10000000
+        && d.leverage is number && d.leverage >= 1 && d.leverage <= 50
+        && d.quantity is number && d.quantity > 0
+        && d.remainingFraction is number && d.remainingFraction >= 0 && d.remainingFraction <= 1
+        && d.fundingCostUsd is number
+        && d.realizedPnlUsd is number
+        && (!('exitPrice' in d) || (d.exitPrice is number && d.exitPrice > 0))
+        && (!('exitReason' in d) || (d.exitReason is string && d.exitReason.size() <= 300))
+        && (!('realizedRMultiple' in d) || d.realizedRMultiple is number)
+        && d.exchangeEntryTimestamp is string && d.exchangeEntryTimestamp.size() <= 40
+        && d.assumptionsNote is string && d.assumptionsNote.size() <= 300
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp
+        && (!('closedAt' in d) || d.closedAt is timestamp);
+    }
+
+    function isValidTradeEvent(d) {
+      return d.ownerId is string && isValidId(d.ownerId)
+        && d.ownerId == request.auth.uid
+        && d.tradeId is string && isValidId(d.tradeId)
+        && d.eventType is string && d.eventType.size() >= 1 && d.eventType.size() <= 40
+        && d.message is string && d.message.size() >= 1 && d.message.size() <= 300
+        && d.price is number && d.price > 0
+        && d.exchangeTimestamp is string && d.exchangeTimestamp.size() <= 40
+        && d.createdAt is timestamp;
+    }
+
+    function isValidPartialExit(d) {
+      return d.ownerId is string && isValidId(d.ownerId)
+        && d.ownerId == request.auth.uid
+        && d.tradeId is string && isValidId(d.tradeId)
+        && d.label is string && d.label.size() >= 1 && d.label.size() <= 40
+        && d.fillPrice is number && d.fillPrice > 0
+        && d.fractionClosed is number && d.fractionClosed > 0 && d.fractionClosed <= 1
+        && d.quantityClosed is number && d.quantityClosed > 0
+        && d.feeUsd is number && d.feeUsd >= 0
+        && d.slippageBps is number && d.slippageBps >= 0 && d.slippageBps <= 100
+        && d.realizedPnlUsd is number
+        && d.exchangeTimestamp is string && d.exchangeTimestamp.size() <= 40
+        && d.createdAt is timestamp;
+    }
+
+    function isValidPerfSnap(d) {
+      return d.ownerId is string && isValidId(d.ownerId)
+        && d.ownerId == request.auth.uid
+        && d.evaluatedClosedTrades is number && d.evaluatedClosedTrades >= 0
+        && d.netRealizedPnlUsd is number
+        && d.winRatePct is number && d.winRatePct >= 0 && d.winRatePct <= 100
+        && d.maxDrawdownUsd is number && d.maxDrawdownUsd >= 0
+        && d.createdAt is timestamp;
+    }
+
+    function isValidDqEvent(d) {
+      return d.ownerId is string && isValidId(d.ownerId)
+        && d.ownerId == request.auth.uid
+        && d.level is string && d.level in ['INFO', 'WARN', 'ERROR']
+        && d.category is string && d.category.size() >= 1 && d.category.size() <= 48
+        && d.message is string && d.message.size() >= 1 && d.message.size() <= 300
+        && d.createdAt is timestamp;
+    }
+
+    function isValidSysErr(d) {
+      return d.ownerId is string && isValidId(d.ownerId)
+        && d.ownerId == request.auth.uid
+        && d.source is string && d.source.size() >= 1 && d.source.size() <= 64
+        && d.message is string && d.message.size() >= 1 && d.message.size() <= 400
+        && d.createdAt is timestamp;
+    }
+
+    match /settings/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerified() && isValidId(userId) && userId == request.auth.uid
+        && isValidSettings(incoming()) && incoming().updatedAt == request.time
+        && incoming().keys().hasAll(['ownerId', 'scanner', 'weights', 'risk', 'enabledEntryStyles', 'signalExpiryMinutes', 'staleLockMs', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'scanner', 'weights', 'risk', 'enabledEntryStyles', 'signalExpiryMinutes', 'staleLockMs', 'updatedAt']);
+      allow update: if isVerified() && isValidId(userId) && userId == request.auth.uid
+        && isValidSettings(incoming()) && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['scanner', 'weights', 'risk', 'enabledEntryStyles', 'signalExpiryMinutes', 'staleLockMs', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(userId) && userId == request.auth.uid;
+    }
+
+    match /signals/{signalId} {
+      allow get: if isValidId(signalId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(signalId)
+        && isValidSignal(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().keys().hasAll(['ownerId', 'dedupKey', 'symbol', 'side', 'status', 'setupType', 'timeframe', 'entryPrice', 'stopLoss', 'tp1', 'tp2', 'tp3', 'riskRewardTp2', 'confluenceScore', 'qualityTier', 'regime', 'timeframeAlignment', 'invalidationText', 'expiryAt', 'exchangeDataTimestamp', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'dedupKey', 'symbol', 'side', 'status', 'setupType', 'timeframe', 'entryPrice', 'stopLoss', 'tp1', 'tp2', 'tp3', 'riskRewardTp2', 'confluenceScore', 'qualityTier', 'regime', 'timeframeAlignment', 'invalidationText', 'expiryAt', 'exchangeDataTimestamp', 'createdAt', 'updatedAt']);
+      allow update: if isVerified() && isValidId(signalId)
+        && isValidSignal(incoming())
+        && existing().ownerId == request.auth.uid
+        && !(existing().status in ['TARGET_HIT', 'STOP_LOSS_HIT', 'INVALIDATED', 'EXPIRED', 'CANCELLED'])
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(signalId) && existing().ownerId == request.auth.uid;
+
+      match /evidence/{evidenceId} {
+        allow get: if isValidId(signalId) && isValidId(evidenceId)
+          && isOwner(get(/databases/$(database)/documents/signals/$(signalId)).data.ownerId);
+        allow list: if isSignedIn() && existing().ownerId == request.auth.uid
+          && isOwner(get(/databases/$(database)/documents/signals/$(signalId)).data.ownerId);
+        allow create: if isVerified() && isValidId(signalId) && isValidId(evidenceId)
+          && isValidEvidence(incoming())
+          && incoming().signalId == signalId
+          && incoming().createdAt == request.time
+          && incoming().keys().hasAll(['ownerId', 'signalId', 'supportingEvidence', 'failedOrMissingEvidence', 'allMandatoryPassed', 'createdAt'])
+          && incoming().keys().hasOnly(['ownerId', 'signalId', 'supportingEvidence', 'failedOrMissingEvidence', 'allMandatoryPassed', 'createdAt'])
+          && exists(/databases/$(database)/documents/signals/$(signalId))
+          && get(/databases/$(database)/documents/signals/$(signalId)).data.ownerId == request.auth.uid;
+        allow update: if false;
+        allow delete: if isVerified() && isValidId(signalId) && isValidId(evidenceId) && existing().ownerId == request.auth.uid;
+      }
+    }
+
+    match /paperTrades/{tradeId} {
+      allow get: if isValidId(tradeId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(tradeId)
+        && isValidPaperTrade(incoming())
+        && incoming().status == 'OPEN'
+        && incoming().remainingFraction == 1
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().keys().hasAll(['ownerId', 'signalId', 'symbol', 'side', 'setupType', 'timeframe', 'regime', 'status', 'entryPrice', 'entryFillAssumingBps', 'entryFeeUsd', 'stopLoss', 'tp1', 'tp2', 'tp3', 'tp1Hit', 'tp2Hit', 'tp3Hit', 'notionalUsd', 'leverage', 'quantity', 'remainingFraction', 'fundingCostUsd', 'realizedPnlUsd', 'exchangeEntryTimestamp', 'assumptionsNote', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'signalId', 'symbol', 'side', 'setupType', 'timeframe', 'regime', 'status', 'entryPrice', 'entryFillAssumingBps', 'entryFeeUsd', 'stopLoss', 'tp1', 'tp2', 'tp3', 'tp1Hit', 'tp2Hit', 'tp3Hit', 'notionalUsd', 'leverage', 'quantity', 'remainingFraction', 'fundingCostUsd', 'realizedPnlUsd', 'exchangeEntryTimestamp', 'assumptionsNote', 'createdAt', 'updatedAt']);
+      allow update: if isVerified() && isValidId(tradeId)
+        && isValidPaperTrade(incoming())
+        && existing().ownerId == request.auth.uid
+        && existing().status != 'CLOSED'
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().entryPrice == existing().entryPrice
+        && incoming().updatedAt == request.time
+        && (
+          (incoming().status in ['OPEN', 'PARTIALLY_CLOSED']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['stopLoss', 'tp1Hit', 'tp2Hit', 'tp3Hit', 'remainingFraction', 'fundingCostUsd', 'realizedPnlUsd', 'status', 'updatedAt']))
+          || (incoming().status == 'CLOSED'
+            && incoming().remainingFraction == 0
+            && incoming().closedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'remainingFraction', 'tp1Hit', 'tp2Hit', 'tp3Hit', 'fundingCostUsd', 'realizedPnlUsd', 'exitPrice', 'exitReason', 'realizedRMultiple', 'closedAt', 'updatedAt']))
+        );
+      allow delete: if isVerified() && isValidId(tradeId) && existing().ownerId == request.auth.uid;
+
+      match /events/{eventId} {
+        allow get: if isValidId(tradeId) && isValidId(eventId)
+          && isOwner(get(/databases/$(database)/documents/paperTrades/$(tradeId)).data.ownerId);
+        allow list: if isSignedIn() && existing().ownerId == request.auth.uid
+          && isOwner(get(/databases/$(database)/documents/paperTrades/$(tradeId)).data.ownerId);
+        allow create: if isVerified() && isValidId(tradeId) && isValidId(eventId)
+          && isValidTradeEvent(incoming())
+          && incoming().tradeId == tradeId
+          && incoming().createdAt == request.time
+          && incoming().keys().hasAll(['ownerId', 'tradeId', 'eventType', 'message', 'price', 'exchangeTimestamp', 'createdAt'])
+          && incoming().keys().hasOnly(['ownerId', 'tradeId', 'eventType', 'message', 'price', 'exchangeTimestamp', 'createdAt'])
+          && exists(/databases/$(database)/documents/paperTrades/$(tradeId))
+          && get(/databases/$(database)/documents/paperTrades/$(tradeId)).data.ownerId == request.auth.uid;
+        allow update: if false;
+        allow delete: if isVerified() && isValidId(tradeId) && isValidId(eventId) && existing().ownerId == request.auth.uid;
+      }
+
+      match /partialExits/{exitId} {
+        allow get: if isValidId(tradeId) && isValidId(exitId)
+          && isOwner(get(/databases/$(database)/documents/paperTrades/$(tradeId)).data.ownerId);
+        allow list: if isSignedIn() && existing().ownerId == request.auth.uid
+          && isOwner(get(/databases/$(database)/documents/paperTrades/$(tradeId)).data.ownerId);
+        allow create: if isVerified() && isValidId(tradeId) && isValidId(exitId)
+          && isValidPartialExit(incoming())
+          && incoming().tradeId == tradeId
+          && incoming().createdAt == request.time
+          && incoming().keys().hasAll(['ownerId', 'tradeId', 'label', 'fillPrice', 'fractionClosed', 'quantityClosed', 'feeUsd', 'slippageBps', 'realizedPnlUsd', 'exchangeTimestamp', 'createdAt'])
+          && incoming().keys().hasOnly(['ownerId', 'tradeId', 'label', 'fillPrice', 'fractionClosed', 'quantityClosed', 'feeUsd', 'slippageBps', 'realizedPnlUsd', 'exchangeTimestamp', 'createdAt'])
+          && exists(/databases/$(database)/documents/paperTrades/$(tradeId))
+          && get(/databases/$(database)/documents/paperTrades/$(tradeId)).data.ownerId == request.auth.uid;
+        allow update: if false;
+        allow delete: if isVerified() && isValidId(tradeId) && isValidId(exitId) && existing().ownerId == request.auth.uid;
+      }
+    }
+
+    match /performanceSnapshots/{snapId} {
+      allow get: if isValidId(snapId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(snapId) && isValidPerfSnap(incoming())
+        && incoming().createdAt == request.time
+        && incoming().keys().hasAll(['ownerId', 'evaluatedClosedTrades', 'netRealizedPnlUsd', 'winRatePct', 'maxDrawdownUsd', 'createdAt'])
+        && incoming().keys().hasOnly(['ownerId', 'evaluatedClosedTrades', 'netRealizedPnlUsd', 'winRatePct', 'maxDrawdownUsd', 'createdAt']);
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(snapId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /dataQualityEvents/{eventId} {
+      allow get: if isValidId(eventId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(eventId) && isValidDqEvent(incoming())
+        && incoming().createdAt == request.time
+        && incoming().keys().hasAll(['ownerId', 'level', 'category', 'message', 'createdAt'])
+        && incoming().keys().hasOnly(['ownerId', 'level', 'category', 'message', 'createdAt']);
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(eventId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /systemErrors/{errorId} {
+      allow get: if isValidId(errorId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(errorId) && isValidSysErr(incoming())
+        && incoming().createdAt == request.time
+        && incoming().keys().hasAll(['ownerId', 'source', 'message', 'createdAt'])
+        && incoming().keys().hasOnly(['ownerId', 'source', 'message', 'createdAt']);
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(errorId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}
